@@ -96,8 +96,10 @@ plotly==7.2.0
     # via -r web/requirements.in
 pluggy==1.7.0
     # via pytest
-psycopg2==2.9.13
+psycopg==3.3.9
     # via -r web/requirements.in
+psycopg-binary==3.3.9
+    # via psycopg
 pycparser==3.12
     # via cffi
 pygithub==2.10.0
@@ -140,6 +142,7 @@ sqlalchemy==2.1.9
 typing-extensions==4.16.0
     # via
     #   alembic
+    #   psycopg
     #   pygithub
     #   referencing
     #   sqlalchemy

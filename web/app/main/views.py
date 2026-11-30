@@ -42,7 +42,10 @@ from .forms import (
     SubmitSystem,
 )
 from sqlalchemy.exc import IntegrityError
-from psycopg2.errors import ForeignKeyViolation
+
+# PostgreSQL SQLSTATE for foreign_key_violation; checked by code so this module
+# doesn't depend on a specific database driver.
+FOREIGN_KEY_VIOLATION = "23503"
 
 def get_systems(current_user):
     user_role = current_user.role_id
@@ -80,7 +83,9 @@ def index():
 @login_required
 def dashboard():
     if request.method == "POST" and request.form.get("system") is not None:
-        system_id = request.form.get("system")
+        # int, not str: psycopg 3 sends typed parameters, and Postgres rejects
+        # comparing an integer column with a varchar.
+        system_id = request.form.get("system", type=int)
         date_from_raw = request.form.get("start_date")
         date_to_raw = request.form.get("end_date")
         exclude_failed_interleavings = request.form.get("exclude_failed_interleavings") == "y"
@@ -88,8 +93,9 @@ def dashboard():
         date_from = datetime.strptime(date_from_raw, "%Y-%m-%d").date() if date_from_raw else None
         date_to = datetime.strptime(date_to_raw, "%Y-%m-%d").date() if date_to_raw else None
 
-        site_id = db.session.query(System).filter_by(id=system_id).first().site
-        dashboard = Dashboard(current_user.id, system_id, site_id, date_from, date_to, exclude_failed_interleavings)
+        # No site filter: stella-app may post results under a different site than
+        # System.site. Site users are still restricted to their own site by Dashboard.
+        dashboard = Dashboard(current_user.id, system_id, None, date_from, date_to, exclude_failed_interleavings)
     else:
         dashboard = Dashboard(current_user.id)
 
@@ -525,7 +531,7 @@ def delete(id):
             flash("Deleted system")
         except IntegrityError as e:
             db.session.rollback()
-            if isinstance(e.orig, ForeignKeyViolation):
+            if getattr(e.orig, "sqlstate", None) == FOREIGN_KEY_VIOLATION:
                 # show a helpful message / return 409 Conflict
                 flash(f'Error deleting system: it is referenced by one of the existing sessions.', "danger")
         except Exception as e:

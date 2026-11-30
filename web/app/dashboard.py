@@ -93,35 +93,38 @@ class Dashboard:
                 self.site = [
                     db.session.query(User).filter_by(id=self.site_id).first().id
                 ]
-            if self.site is not None:
-                results_query = (
-                    db.session.query(Result)
-                    .filter(
-                        Result.system_id == self.ranker.id,
-                        Result.site_id == self.site_id,
-                        Result.type == self.ranker.type,
-                    )
+            results_query = (
+                db.session.query(Result)
+                .filter(
+                    Result.system_id == self.ranker.id,
+                    Result.type == self.ranker.type,
                 )
-                if self.start_datetime is not None:
-                    start_dt = datetime.combine(self.start_datetime, datetime.min.time())
-                    results_query = results_query.filter(Result.q_date >= start_dt)
+            )
+            # Without a selected site, show results from every site: stella-app
+            # posts results under its own site, which can differ from System.site.
+            if self.site_id is not None:
+                results_query = results_query.filter(Result.site_id == self.site_id)
 
-                if self.end_datetime is not None:
-                    # inclusive end-of-day
-                    end_dt = datetime.combine(self.end_datetime, datetime.min.time()) + timedelta(days=1)
-                    results_query = results_query.filter(Result.q_date < end_dt)
+            if self.start_datetime is not None:
+                start_dt = datetime.combine(self.start_datetime, datetime.min.time())
+                results_query = results_query.filter(Result.q_date >= start_dt)
 
-                results = results_query.all()
+            if self.end_datetime is not None:
+                # inclusive end-of-day
+                end_dt = datetime.combine(self.end_datetime, datetime.min.time()) + timedelta(days=1)
+                results_query = results_query.filter(Result.q_date < end_dt)
 
-                session_ids = []
-                for r in results:
-                    if r.session_id not in session_ids:
-                        session_ids.append(r.session_id)
-                self.sessions = (
-                    db.session.query(Session)
-                    .filter(Session.id.in_(session_ids))
-                    .all()
-                )
+            results = results_query.all()
+
+            session_ids = []
+            for r in results:
+                if r.session_id not in session_ids:
+                    session_ids.append(r.session_id)
+            self.sessions = (
+                db.session.query(Session)
+                .filter(Session.id.in_(session_ids))
+                .all()
+            )
 
             self.feedbacks = (
                 db.session.query(Feedback)
@@ -155,14 +158,15 @@ class Dashboard:
             prev_clicks = None
             for i, f in enumerate(self.feedbacks):
                 clicks = f.clicks
-                
-                click_types = set([c['type'] for c in clicks.values()])
-
-                if exclude_failed_interleavings and ('EXP' not in click_types or 'BASE' not in click_types):
-                    continue
 
                 # Skip if clicks is None or not a dictionary
                 if not clicks or not isinstance(clicks, dict):
+                    continue
+
+                # Clicks from non-interleaved feedback may have no "type".
+                click_types = {c.get('type') for c in clicks.values()}
+
+                if exclude_failed_interleavings and ('EXP' not in click_types or 'BASE' not in click_types):
                     continue
                 
                 if f.session_id == prev_session_id and prev_clicks:
@@ -235,7 +239,7 @@ class Dashboard:
                     .first()
                     .system_recommendation,
                 ]
-                if not (int(self.system_id) in exp_sys):
+                if self.ranker.id not in exp_sys:
                     tmp = self.win
                     self.win = self.loss
                     self.loss = tmp
