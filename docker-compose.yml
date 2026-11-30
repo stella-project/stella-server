@@ -68,6 +68,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: change-me
       POSTGRES_DB: postgres
+    volumes:
+      - postgres_data_server:/var/lib/postgresql/data
 
   nginx:
     restart: always
@@ -83,3 +85,6 @@ services:
       - stella-shared
     depends_on:
       - server
+
+volumes:
+  postgres_data_server:
