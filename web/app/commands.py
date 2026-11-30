@@ -13,8 +13,9 @@ from flask.cli import AppGroup, with_appcontext
 
 
 def init_db():
-    """Use this function to setup a database with set of pre-registered users."""
+    """Create all tables and the roles (with their fixed ids)."""
     db.create_all()
+    Role.insert_roles()
 
 
 @click.command("init-db")
@@ -167,13 +168,13 @@ def register_system_command(name, site, participant, system_type, url, submitted
 
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_.]*$")
-ROLES = ("Admin", "Participant", "Site")
+ROLES = tuple(Role.IDS)
 
 
 def register_user(username, email, password, role="Participant"):
     """Register a new user, applying the same rules as the registration form.
 
-    The role is created if it does not exist yet. Raises ValueError on invalid input.
+    The roles are created if they do not exist yet. Raises ValueError on invalid input.
     """
     if not USERNAME_PATTERN.match(username) or len(username) > 64:
         raise ValueError(
@@ -191,10 +192,8 @@ def register_user(username, email, password, role="Participant"):
     if db.session.query(User).filter_by(username=username).first():
         raise ValueError(f"Username '{username}' already in use.")
 
-    role_obj = db.session.query(Role).filter_by(name=role).first()
-    if role_obj is None:
-        role_obj = Role(name=role)
-        db.session.add(role_obj)
+    Role.insert_roles()
+    role_obj = db.session.query(Role).filter_by(name=role).one()
 
     user = User(username=username, email=email, role=role_obj, password=password)
     db.session.add(user)
@@ -331,10 +330,7 @@ def seed_db(environ=None):
     if any(not settings.get("base") for settings in new_systems.values()):
         experimenter = _find_owner("EXPERIMENTER", "Participant", env_users)
 
-    for role in ROLES:
-        if not db.session.query(Role).filter_by(name=role).first():
-            db.session.add(Role(name=role))
-    db.session.commit()
+    Role.insert_roles()
 
     for prefix, role in SEED_USERS:
         if prefix not in env_users:

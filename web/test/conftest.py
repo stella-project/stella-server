@@ -60,17 +60,14 @@ def clean_db_session(app):
 # Data fixtures
 @pytest.fixture
 def roles():
-    admin_role = Role(name="Admin")
-    participant_role = Role(name="Participant")
-    site_role = Role(name="Site")
-
-    db.session.add_all([admin_role, participant_role, site_role])
-    db.session.commit()
+    # Roles are created with their fixed ids by init_db() in the `app` fixture.
+    def get(name):
+        return db.session.query(Role).filter_by(name=name).one()
 
     return {
-        "admin": admin_role,
-        "participant": participant_role,
-        "site": site_role,
+        "admin": get("Admin"),
+        "participant": get("Participant"),
+        "site": get("Site"),
     }
 
 

@@ -105,7 +105,7 @@ def test_seed_rejects_partially_configured_user():
         seed_db(env)
     assert "ADMIN_PASS" in str(e.value)
     assert "SITE_USERNAME" in str(e.value)
-    assert db.session.query(Role).count() == 0
+    assert db.session.query(Role).count() == 3  # created by init_db
     assert db.session.query(User).count() == 0
 
 
@@ -145,7 +145,7 @@ def test_seed_fails_without_site_user():
     with pytest.raises(ValueError) as e:
         seed_db(env)
     assert "needs a Site user, but there is no user" in str(e.value)
-    assert db.session.query(Role).count() == 0
+    assert db.session.query(Role).count() == 3  # created by init_db
 
 
 def test_seed_fails_with_ambiguous_existing_owner(users, roles):

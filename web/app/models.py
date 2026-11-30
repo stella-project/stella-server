@@ -19,6 +19,26 @@ class Role(db.Model):
     name = db.Column(db.String(64), unique=True)
     users = db.relationship("User", backref="role", lazy="dynamic")
 
+    # Fixed ids: parts of the code compare `role_id` against these values directly.
+    IDS = {"Admin": 1, "Participant": 2, "Site": 3}
+
+    @staticmethod
+    def insert_roles():
+        """Create the roles with their fixed ids. Existing roles are left untouched.
+
+        Raises RuntimeError if an existing role has an unexpected id.
+        """
+        for name, role_id in Role.IDS.items():
+            role = db.session.query(Role).filter_by(name=name).first()
+            if role is None:
+                db.session.add(Role(id=role_id, name=name))
+            elif role.id != role_id:
+                raise RuntimeError(
+                    f"Role '{name}' has id {role.id}, expected {role_id}. "
+                    "Fix the roles table manually."
+                )
+        db.session.commit()
+
     def __repr__(self):
         return "<Role %r>" % self.name
 

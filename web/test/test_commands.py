@@ -1,8 +1,9 @@
+import pytest
 import requests
 
 from app.app import db
-from app.commands import system_cli, user_cli
-from app.models import System, User
+from app.commands import init_db, system_cli, user_cli
+from app.models import Role, System, User
 
 
 def get_system(name):
@@ -212,3 +213,21 @@ def test_sync_without_address_configured(app, runner):
     result = runner.invoke(system_cli, ["sync"])
     assert result.exit_code != 0
     assert "STELLA_APP_ADDRESS" in result.output
+
+
+# init-db
+
+
+def test_init_db_creates_roles_with_fixed_ids():
+    # The `app` fixture runs init_db(); running it again must be a no-op.
+    init_db()
+    roles = {r.name: r.id for r in db.session.query(Role)}
+    assert roles == {"Admin": 1, "Participant": 2, "Site": 3}
+
+
+def test_insert_roles_rejects_unexpected_ids():
+    db.session.query(Role).delete()
+    db.session.add(Role(id=7, name="Admin"))
+    db.session.commit()
+    with pytest.raises(RuntimeError, match="expected 1"):
+        Role.insert_roles()
